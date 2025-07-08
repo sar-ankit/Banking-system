@@ -1,3 +1,247 @@
+
+
+import java.io.*;
+import java.util.*;
+
+class InsufficientFundsException extends Exception {}
+class InsufficientDepositException extends Exception {}
+
+class Account implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private static final float MIN_BALANCE = 500f;
+    private static long nextAccountNumber = 0;
+
+    private long accountNumber;
+    private String firstName;
+    private String lastName;
+    private float balance;
+
+    public Account() {}
+
+    public Account(String fname, String lname, float balance) {
+        nextAccountNumber++;
+        this.accountNumber = nextAccountNumber;
+        this.firstName = fname;
+        this.lastName = lname;
+        this.balance = balance;
+    }
+
+    public long getAccNo() { return accountNumber; }
+    public String getFirstName() { return firstName; }
+    public String getLastName() { return lastName; }
+    public float getBalance() { return balance; }
+
+    public void deposit(float amount) throws InsufficientDepositException {
+       
+        balance += amount;
+    }
+
+    public void withdraw(float amount) throws InsufficientFundsException {
+        if (balance - amount < MIN_BALANCE)
+            throw new InsufficientFundsException();
+        balance -= amount;
+    }
+
+    public static void setLastAccountNumber(long accNo) {
+        nextAccountNumber = accNo;
+    }
+
+    public static long getLastAccountNumber() {
+        return nextAccountNumber;
+    }
+
+    public String toString() {
+        return "First Name: " + firstName + "\n" +
+               "Last Name: " + lastName + "\n" +
+               "Account Number: " + accountNumber + "\n" +
+               "Balance: " + balance + "\n";
+    }
+}
+
+class Bank {
+    private Map<Long, Account> accounts = new HashMap<>();
+    private static final String FILE_NAME = "Bank.ser";
+
+    public Bank() {
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(FILE_NAME))) {
+            while (true) {
+                Account account = (Account) ois.readObject();
+                accounts.put(account.getAccNo(), account);
+                Account.setLastAccountNumber(account.getAccNo());
+            }
+        } catch (EOFException e) {
+            // End of file reached
+        } catch (Exception e) {
+            // File might not exist yet
+        }
+    }
+
+    public Account openAccount(String fname, String lname, float balance) {
+        if (balance < 500) {
+            System.out.println("Error: Initial deposit must be at least 500");
+            return null;
+        }
+        Account account = new Account(fname, lname, balance);
+        accounts.put(account.getAccNo(), account);
+        saveToFile();
+        return account;
+    }
+
+    public Account balanceEnquiry(long accNo) {
+        return accounts.get(accNo);
+    }
+
+    public Account deposit(long accNo, float amount) throws InsufficientDepositException {
+        Account acc = accounts.get(accNo);
+        acc.deposit(amount);
+        saveToFile();
+        return acc;
+    }
+
+    public Account withdraw(long accNo, float amount) throws InsufficientFundsException {
+        Account acc = accounts.get(accNo);
+        acc.withdraw(amount);
+        saveToFile();
+        return acc;
+    }
+
+    public void closeAccount(long accNo) {
+        accounts.remove(accNo);
+        saveToFile();
+    }
+
+    public void showAllAccounts() {
+        for (Account acc : accounts.values()) {
+            System.out.println(acc);
+        }
+    }
+
+    private void saveToFile() {
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(FILE_NAME))) {
+            for (Account acc : accounts.values()) {
+                oos.writeObject(acc);
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+}
+
+public class BankingSystem {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        Bank bank = new Bank();
+        int choice;
+
+        do {
+            System.out.println("\n***Banking System***");
+            System.out.println("1. Open Account");
+            System.out.println("2. Balance Enquiry");
+            System.out.println("3. Deposit");
+            System.out.println("4. Withdraw");
+            System.out.println("5. Close Account");
+            System.out.println("6. Show All Accounts");
+            System.out.println("7. Exit");
+            System.out.print("Enter your choice: ");
+            choice = sc.nextInt();
+
+            switch (choice) {
+                case 1:
+                    System.out.print("Enter First Name: ");
+                    String fname = sc.next();
+                    System.out.print("Enter Last Name: ");
+                    String lname = sc.next();
+                    System.out.print("Enter Initial Balance: ");
+                    float bal = sc.nextFloat();
+                    Account newAcc = bank.openAccount(fname, lname, bal);
+                    if (newAcc != null) {
+                        System.out.println("Account Created:" + newAcc);
+                    }
+                    break;
+                case 2:
+                    System.out.print("Enter Account Number: ");
+                    long accNo = sc.nextLong();
+                    System.out.println("\nAccount Details:\n" + bank.balanceEnquiry(accNo));
+                    break;
+                case 3:
+                    System.out.print("Enter Account Number: ");
+                    accNo = sc.nextLong();
+                    System.out.print("Enter Amount: ");
+                    float dep = sc.nextFloat();
+                    try {
+                        System.out.println("\nDeposited:\n" + bank.deposit(accNo, dep));
+                    } catch (InsufficientDepositException e) {
+                        System.out.println("\nError: Amount must be at least 500");
+                    }
+                    break;
+                case 4:
+                    System.out.print("Enter Account Number: ");
+                    accNo = sc.nextLong();
+                    System.out.print("Enter Amount: ");
+                    float wd = sc.nextFloat();
+                    try {
+                        System.out.println("\nWithdrawn:\n" + bank.withdraw(accNo, wd));
+                    } catch (InsufficientFundsException e) {
+                        System.out.println("\nError: Insufficient funds");
+                    }
+                    break;
+                case 5:
+                    System.out.print("Enter Account Number: ");
+                    accNo = sc.nextLong();
+                    bank.closeAccount(accNo);
+                    System.out.println("Account closed.");
+                    break;
+                case 6:
+                    bank.showAllAccounts();
+                    break;
+                case 7:
+                    System.out.println("Exiting...");
+                    break;
+                default:
+                    System.out.println("Invalid choice.");
+            }
+        } while (choice != 7);
+
+        sc.close();
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #include<iostream>
 #include<fstream>
 #include<cstdlib>
